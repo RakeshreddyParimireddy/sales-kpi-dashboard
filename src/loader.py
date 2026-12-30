@@ -153,7 +153,9 @@ def _read_excel(content):
     try:
         with pd.ExcelFile(io.BytesIO(content), engine="openpyxl") as book:
             sheets = book.sheet_names
-            table = book.parse(sheets[0], dtype=str, keep_default_na=False)
+            table = pd.read_excel(
+                book, sheet_name=sheets[0], dtype=str, keep_default_na=False
+            )
     except Exception as error:  # a damaged file can fail in many ways
         raise LoadError(
             "This Excel file could not be opened. It may be damaged, "
