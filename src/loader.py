@@ -50,6 +50,9 @@ REASONS = [
 ]
 
 
+BLANK = "(blank)"  # how a missing region or category is shown
+
+
 class LoadError(Exception):
     """A problem with the file, with a message that is safe to show users."""
 
@@ -310,3 +313,20 @@ def clean(table, mapping, day_first=True):
         invalid_costs=invalid_costs,
         other_order_fixes=int(other_way.notna().sum()),
     )
+
+
+# ---------- 4. Filtering ----------
+
+def filter_rows(data, first_date, last_date, choices):
+    """Keep the rows that match the filters.
+
+    choices looks like {"region": ["North"], "category": []}.
+    An empty list means "keep everything".
+    """
+    keep = data["order_date"].between(
+        pd.Timestamp(first_date), pd.Timestamp(last_date)
+    )
+    for field, chosen in choices.items():
+        if chosen:
+            keep &= data[field].fillna(BLANK).isin(chosen)
+    return data[keep].reset_index(drop=True)

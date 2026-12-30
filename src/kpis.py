@@ -41,16 +41,17 @@ class Kpis:
 
 
 # Finds the months to compare.
-# Step 1 (dates): the first and last order date.
+# Step 1 (dates): the first and last date, passed in by Python. They come from
+#   the whole file and the date filter, not from the filtered rows. Otherwise
+#   a region with no sale on the 30th would make its month look unfinished.
 # Step 2 (months): a month is finished if the data reaches its last day.
 #   If the last month is not finished, step back to the month before it.
 # Step 3: a month before the data starts becomes NULL (missing).
 PERIODS_SQL = """
 WITH dates AS (
     SELECT
-        CAST(MIN(order_date) AS DATE) AS first_date,
-        CAST(MAX(order_date) AS DATE) AS last_date
-    FROM sales
+        CAST($first_date AS DATE) AS first_date,
+        CAST($last_date AS DATE) AS last_date
 ),
 months AS (
     SELECT
@@ -209,15 +210,23 @@ ORDER BY revenue DESC, name
 """
 
 
-def calculate(data):
-    """Run every query on the cleaned data. The data needs at least 1 row."""
+def calculate(data, first_date=None, last_date=None):
+    """Run every query on the cleaned data. The data needs at least 1 row.
+
+    first_date and last_date are the period the data covers. If they are left
+    out, the first and last order dates are used.
+    """
+    dates = {
+        "first_date": first_date or data["order_date"].min().date(),
+        "last_date": last_date or data["order_date"].max().date(),
+    }
     with duckdb.connect() as connection:  # a new, empty database in memory
         connection.register("sales", data)
 
         def first_row(sql, values=None):
             return connection.execute(sql, values or {}).fetchone()
 
-        periods = Periods(*first_row(PERIODS_SQL))
+        periods = Periods(*first_row(PERIODS_SQL, dates))
         two_months = {"latest": periods.latest, "previous": periods.previous}
 
         revenue, orders, average_order_value = first_row(TOTALS_SQL)
@@ -230,10 +239,7 @@ def calculate(data):
         if "customer_id" in data:
             (repeat,) = first_row(REPEAT_SQL)
 
-        monthly = connection.execute(MONTHLY_SQL, {
-            "first_date": periods.first_date,
-            "last_date": periods.last_date,
-        }).df()
+        monthly = connection.execute(MONTHLY_SQL, dates).df()
         breakdowns = {
             field: connection.execute(
                 BREAKDOWN_SQL.format(field=field), two_months

@@ -1,6 +1,7 @@
 """The screen. It shows results but does not calculate them.
 
-src/loader.py reads and cleans the file. src/kpis.py calculates the numbers.
+src/loader.py reads, cleans and filters the file. src/kpis.py calculates the
+numbers. src/charts.py draws the charts.
 """
 
 from pathlib import Path
@@ -8,7 +9,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src import kpis, loader
+from src import charts, kpis, loader
+from src.formats import month_name, percent, rupees
 
 SAMPLE_FILE = Path(__file__).parent / "data" / "sample_sales.csv"
 NOT_IN_FILE = "(not in my file)"
@@ -41,24 +43,14 @@ def clean(table, mapping, day_first):
 
 
 @st.cache_data(max_entries=5, ttl=3600, show_spinner="Calculating...")
-def calculate(data):
-    return kpis.calculate(data)
+def calculate(data, first_date, last_date):
+    return kpis.calculate(data, first_date, last_date)
 
 
-def money(value):
-    if pd.isna(value):
-        return "n/a"
-    sign = "-" if value < 0 else ""
-    return f"{sign}₹{abs(value):,.0f}"
-
-
-def percent(value, sign=""):
-    """sign="+" also shows a plus in front of rises."""
-    return "n/a" if pd.isna(value) else f"{value:{sign}.1f}%"
-
-
-def month_name(day):
-    return day.strftime("%b %Y")
+@st.cache_data(max_entries=5, ttl=3600, show_spinner=False)
+def to_csv(data):
+    # utf-8-sig lets Excel show ₹ and Indian languages correctly.
+    return data.to_csv(index=False).encode("utf-8-sig")
 
 
 def set_sample(value):
@@ -170,9 +162,9 @@ def show_cards(result, columns):
         compared = "Needs two full months"
 
     cards = [
-        ("Revenue", money(result.revenue), "All rows used"),
+        ("Revenue", rupees(result.revenue), "All selected rows"),
         ("Orders", f"{result.orders:,}", "Different order IDs"),
-        ("Average order value", money(result.average_order_value),
+        ("Average order value", rupees(result.average_order_value),
          "Revenue ÷ orders"),
         ("Revenue growth", percent(result.growth_percent, "+"), compared),
     ]
@@ -195,22 +187,76 @@ def show_cards(result, columns):
 
     if not periods.last_month_finished:
         st.info(
-            f"{month_name(periods.last_date)} is not finished: the data ends "
-            f"on {periods.last_date:%d %b %Y}. Growth and changes ignore this "
+            f"{month_name(periods.last_date)} is not finished: the selected data "
+            f"ends on {periods.last_date:%d %b %Y}. Growth and changes ignore this "
             "month. The other cards include it."
         )
     # A first month that starts late makes the month after it look too good.
     first = periods.first_date
     if periods.previous == first.replace(day=1) and first.day > 1:
         st.warning(
-            f"The data starts on {first:%d %b %Y}, so {month_name(first)} may "
+            f"The selected data starts on {first:%d %b %Y}, so {month_name(first)} may "
             "be incomplete and the growth may look too high."
         )
 
 
+def choose_filters(data, key):
+    """Show the sidebar filters. Returns (first date, last date, choices)."""
+    first = data["order_date"].min().date()
+    last = data["order_date"].max().date()
+    # A new file, column or date setting gives new keys, so filters reset.
+    key = f"{key}-{first}-{last}"
+
+    with st.sidebar:
+        st.header("Filters")
+        limits = {"min_value": first, "max_value": last, "format": "DD/MM/YYYY"}
+        start = st.date_input("From", first, key=f"{key}-from", **limits)
+        end = st.date_input("To", last, key=f"{key}-to", **limits)
+        choices = {}
+        for field in ("region", "category"):
+            if field in data:
+                options = sorted(data[field].fillna(loader.BLANK).unique())
+                choices[field] = st.multiselect(
+                    LABELS[field], options, placeholder="All",
+                    key=f"{key}-{field}-{'|'.join(options)}",
+                )
+    return start, end, choices
+
+
+def show_charts(result):
+    """Show the three charts. On a phone, columns stack under each other."""
+    def draw(area, title, figure, name):
+        area.subheader(title)
+        area.plotly_chart(figure, config=charts.CONFIG, key=name)
+
+    draw(st, "Revenue by month", charts.monthly_revenue(result.monthly), "month")
+
+    left, right = st.columns(2)
+    if "product" in result.breakdowns:
+        products = result.breakdowns["product"]
+        count = min(len(products), charts.TOP_PRODUCTS)
+        title = f"Top {count} products by revenue" if count > 1 else "Top product"
+        draw(left, title, charts.top_products(products), "products")
+    else:
+        left.info("Choose a product column below to see the top products.")
+
+    periods = result.periods
+    if "region" not in result.breakdowns:
+        right.info("Choose a region column below to see changes by region.")
+    elif not periods.previous:
+        right.info("Changes by region need two full months.")
+    else:
+        regions = result.breakdowns["region"]
+        draw(right, "Revenue change by region",
+             charts.region_change(regions), "regions")
+        note = f"{month_name(periods.latest)} vs {month_name(periods.previous)}"
+        if len(regions) > charts.MAX_REGIONS:
+            note += f". Only the {charts.MAX_REGIONS} biggest changes are shown."
+        right.caption(note)
+
+
 def show_tables(result):
-    """Show revenue by month, product, category and region."""
-    st.subheader("Revenue breakdown")
+    """Show the numbers behind the charts."""
     periods = result.periods
     latest = month_name(periods.latest) if periods.latest else "Latest month"
     previous = (
@@ -223,7 +269,7 @@ def show_tables(result):
     tabs[0].dataframe(
         pd.DataFrame({
             "Month": monthly["month"].map(month_name),
-            "Revenue": monthly["revenue"].map(money),
+            "Revenue": monthly["revenue"].map(rupees),
             "Status": monthly["finished"].map(
                 {True: "Full month", False: "Not finished"}
             ),
@@ -234,10 +280,10 @@ def show_tables(result):
         tab.dataframe(
             pd.DataFrame({
                 LABELS[field]: table["name"],
-                "Revenue (all dates)": table["revenue"].map(money),
-                latest: table["latest_revenue"].map(money),
-                previous: table["previous_revenue"].map(money),
-                "Change": table["change"].map(money),
+                "Revenue (selected dates)": table["revenue"].map(rupees),
+                latest: table["latest_revenue"].map(rupees),
+                previous: table["previous_revenue"].map(rupees),
+                "Change": table["change"].map(rupees),
                 "Change %": table["change_percent"].map(
                     lambda value: percent(value, "+")
                 ),
@@ -282,15 +328,41 @@ def main():
         )
         return
 
-    numbers = calculate(result.data)
+    start, end, choices = choose_filters(result.data, key)
+    if start > end:
+        top.error('In the filters, "From" must not be later than "To".')
+        return
+    filtered = loader.filter_rows(result.data, start, end, choices)
+    if filtered.empty:
+        top.warning("No sales match these filters. Please widen them.")
+        return
+
+    # The cards, charts, tables and download all use the same filtered rows.
+    numbers = calculate(filtered, start, end)
     with top:
-        show_cards(numbers, result.data.columns)
-        show_tables(numbers)
+        chosen_names = [name for names in choices.values() for name in names]
+        st.caption(
+            f"Showing {start:%d %b %Y} to {end:%d %b %Y}, "
+            f"{', '.join(chosen_names) or 'all sales'}. "
+            "Change the filters in the sidebar. On a phone, open it with the "
+            "arrows at the top left."
+        )
+        show_cards(numbers, filtered.columns)
+        show_charts(numbers)
+        with st.expander("See the numbers as tables"):
+            show_tables(numbers)
+        st.download_button(
+            f"Download filtered data ({len(filtered):,} rows)",
+            to_csv(filtered),
+            file_name="filtered_sales.csv",
+            mime="text/csv",
+            on_click="ignore",  # downloading does not need a page reload
+        )
 
     st.subheader("Cleaned data")
-    st.write("The first 20 rows:")
+    st.write("The first 20 rows that match your filters:")
     st.dataframe(
-        result.data.head(20),
+        filtered.head(20),
         hide_index=True,
         column_config={
             "order_date": st.column_config.DateColumn(format="DD MMM YYYY")
