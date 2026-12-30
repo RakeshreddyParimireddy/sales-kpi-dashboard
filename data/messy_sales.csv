@@ -1,0 +1,51 @@
+﻿Order Dt,Invoice No,Cust Code,Item,Dept,Zone,Qty,Total Amt (INR),Cost Price
+12/11/2026,INV-001,C0022,Power Bank,Accessories,North,1,"₹1,200",779
+19/11/2026,INV-002,C0012,Bluetooth Earbuds,Audio,East,1,1999,1199
+13/10/2026,INV-003,C0005,Bluetooth Earbuds,Audio,North,1,"₹1,999",1199
+20/11/2026,INV-004,C0017,Feature Phone,Mobiles,West,2,3598,2878
+,INV-005,C0019,LED TV 43 inch,Home Electronics,North,1,26599,22399
+10/10/2026,INV-006,C0009,Laptop 14 inch,Computers,North,1,46999,39949
+04/10/2026,INV-007,C0020,Bluetooth Speaker,Audio,East,1,"₹2,699",1889
+17/11/2026,INV-008,C0022,Fast Charger,Accessories,East,2,"1,798",935
+20/11/2026,INV-004,C0017,Feature Phone,Mobiles,West,2,3598,2878
+29/10/2026,INV-009,C0019,Feature Phone,Mobiles,West,2,3598,2878
+31/02/2026,INV-010,C0022,Bluetooth Earbuds,Audio,North,1,1799,1199
+02/11/2026,INV-011,C0016,Wireless Mouse,Computers,East,2,1398,811
+05/11/2026,INV-012,C0021,LED TV 43 inch,Home Electronics,North,-1,-27999,-22399
+04/11/2026,INV-013,C0023,Phone Case,Accessories,East,1,359,160
+,INV-014,C0004,Bluetooth Earbuds,Audio,South,1,1999,1199
+23/10/2026,INV-015,C0018,Power Bank,Accessories,East,3,3897,2338
+28/11/2026,INV-016,C0013,Tablet 10 inch,Computers,North,1,"₹17,099",14579
+07/11/2026,INV-017,C0022,Power Bank,Accessories,East,1,1299,779
+12/11/2026,INV-018,C0002,Wireless Mouse,Computers,South,1,,405
+22/10/2026,INV-019,C0008,Bluetooth Speaker,Audio,West,2,5998,3779
+13/10/2026,INV-020,C0013,Tablet 10 inch,Computers,South,1,"17,999",14579
+04/10/2026,INV-021,C0001,Smartphone 5G,Mobiles,North,1,"₹17,099",15959
+19/10/2026,INV-022,C0012,Soundbar,Audio,West,1,8099,6299
+05/11/2026,INV-023,C0008,Laptop 14 inch,Computers,North,1,to be confirmed,39949
+19/10/2026,INV-024,C0020,Smartphone Pro,Mobiles,East,1,42999,35259
+01/10/2026,INV-025,C0006,Laptop 14 inch,Computers,East,1,"₹44,649",39949
+18/11/2026,INV-026,C0005,Smartphone Pro,Mobiles,South,1,42999,35259
+,INV-027,C0016,Power Bank,Accessories,West,1,1299,779
+05/11/2026,INV-028,C0011,Fast Charger,Accessories,South,2,1708,935
+21/11/2026,INV-029,C0005,Smartphone 5G,Mobiles,West,1,"18,999",15959
+24/11/2026,INV-030,C0016,Soundbar,Audio,East,-1,-8549,-6299
+19/10/2026,INV-022,C0012,Soundbar,Audio,West,1,8099,6299
+28/11/2026,INV-031,C0018,Wireless Mouse,Computers,East,3,1887,1216
+not known,INV-032,C0020,Power Bank,Accessories,South,1,1169,779
+26/10/2026,INV-033,C0021,LED TV 43 inch,Home Electronics,North,1,27999,22399
+07/10/2026,INV-034,C0020,Phone Case,Accessories,North,2,₹798,319
+14/11/2026,INV-035,C0010,Tablet 10 inch,Computers,North,1,17099,14579
+05/11/2026,INV-036,C0004,Wireless Mouse,Computers,West,1,,405
+11/11/2026,INV-037,C0010,Bluetooth Earbuds,Audio,South,1,1899,1199
+12/10/2026,INV-038,C0010,Tablet 10 inch,Computers,East,1,"₹17,099",14579
+17/11/2026,INV-039,C0021,Tablet 10 inch,Computers,North,1,16199,14579
+,INV-040,C0005,Phone Case,Accessories,South,1,399,160
+09/10/2026,INV-041,C0016,Power Bank,Accessories,East,1,1169,779
+27/10/2026,INV-042,C0024,Phone Case,Accessories,West,1,399,160
+04/11/2026,INV-043,C0005,Feature Phone,Mobiles,East,2,"₹3,598",2878
+21/11/2026,INV-044,C0015,Smartphone 5G,Mobiles,East,1,17099,15959
+22/10/2026,INV-045,C0023,Soundbar,Audio,East,1,"8,999",6299
+09/10/2026,INV-041,C0016,Power Bank,Accessories,East,1,1169,779
+15/10/2026,INV-046,C0023,Bluetooth Speaker,Audio,North,1,2999,1889
+06/10/2026,INV-047,C0012,Power Bank,Accessories,North,1,1234,779

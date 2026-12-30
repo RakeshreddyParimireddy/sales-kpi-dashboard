@@ -1,0 +1,19 @@
+# Virtual environment and Python cache
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets: never commit an API key
+.streamlit/secrets.toml
+.env
+
+# Uploaded or private data: ignore everything in data/ except our two sample files
+uploads/
+data/*
+!data/sample_sales.csv
+!data/messy_sales.csv
+
+# Editor and Windows files
+.vscode/
+Thumbs.db
