@@ -1,0 +1,3 @@
+[server]
+# Largest upload in MB. src/loader.py checks the same limit.
+maxUploadSize = 20
