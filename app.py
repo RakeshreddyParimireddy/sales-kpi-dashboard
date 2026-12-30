@@ -1,15 +1,17 @@
 """The screen. It shows results but does not calculate them.
 
 src/loader.py reads, cleans and filters the file. src/kpis.py calculates the
-numbers. src/charts.py draws the charts.
+numbers. src/charts.py draws the charts. src/insights.py writes the summary.
 """
 
+import json
+import re
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from src import charts, kpis, loader
+from src import charts, insights, kpis, loader
 from src.formats import month_name, percent, rupees
 
 SAMPLE_FILE = Path(__file__).parent / "data" / "sample_sales.csv"
@@ -51,6 +53,13 @@ def calculate(data, first_date, last_date):
 def to_csv(data):
     # utf-8-sig lets Excel show ₹ and Indian languages correctly.
     return data.to_csv(index=False).encode("utf-8-sig")
+
+
+# The facts depend on the data and the filters, so the same facts give the saved
+# summary. An AIError is not saved, so the user can try again.
+@st.cache_data(max_entries=200, ttl=86400, show_spinner="Writing the summary...")
+def ai_summary(facts_text):
+    return insights.write_summary(json.loads(facts_text))
 
 
 def set_sample(value):
@@ -178,9 +187,9 @@ def show_cards(result, columns):
                       "Customers with 2 or more orders"))
 
     st.subheader("KPIs")
-    for start in range(0, len(cards), 3):  # three cards in each line
+    for start in range(0, len(cards), 2):  # two per line, so long amounts fit
         for area, (label, value, note) in zip(
-            st.columns(3), cards[start:start + 3]
+            st.columns(2), cards[start:start + 2]
         ):
             area.metric(label, value, border=True)
             area.caption(note)
@@ -253,6 +262,54 @@ def show_charts(result):
         if len(regions) > charts.MAX_REGIONS:
             note += f". Only the {charts.MAX_REGIONS} biggest changes are shown."
         right.caption(note)
+
+
+def show_summary(facts):
+    """Show the "Write summary" button, the summary and the facts behind it."""
+    st.subheader("Summary")
+    facts_text = json.dumps(facts, ensure_ascii=False)
+    # Remember summaries, so they stay on the screen after other clicks.
+    saved = st.session_state.setdefault("summaries", {})
+
+    if st.button("Write summary", type="primary"):
+        try:
+            saved[facts_text] = (ai_summary(facts_text), None)
+        except insights.AIError as error:
+            saved[facts_text] = (insights.simple_summary(facts), str(error))
+    st.caption(
+        f'The button sends only the totals under "Numbers used" to '
+        f"{insights.AI_NAME}, never your rows, order IDs or customer IDs."
+    )
+
+    if facts_text in saved:
+        summary, problem = saved[facts_text]
+        if problem:
+            st.info(f"{problem} This summary was made without AI.")
+        if summary.wrong_numbers:
+            st.warning(
+                "Please check this summary. These numbers are not in the "
+                f"facts: {plain(', '.join(summary.wrong_numbers))}"
+            )
+        with st.container(border=True):
+            st.markdown(f"**{plain(summary.headline)}**")
+            st.markdown("\n".join(f"- {plain(t)}" for t in summary.bullets))
+            st.markdown("**To investigate**")
+            st.markdown("\n".join(f"- {plain(t)}" for t in summary.investigate))
+            if not problem:
+                st.caption(
+                    "Written by AI. The app checks that each number exists "
+                    "in the facts, but not that each sentence is right."
+                )
+    with st.expander("Numbers used"):
+        st.json(facts)
+
+
+def plain(text):
+    """Stop AI text from being shown as Markdown, links or images."""
+    text = " ".join(text.split())
+    # An invisible space stops web addresses from turning into links.
+    text = re.sub(r"(://|www)", "\\1\u200b", text, flags=re.IGNORECASE)
+    return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~$:&])", r"\\\1", text)
 
 
 def show_tables(result):
@@ -348,6 +405,7 @@ def main():
             "arrows at the top left."
         )
         show_cards(numbers, filtered.columns)
+        show_summary(insights.build_facts(numbers, filtered.columns, choices))
         show_charts(numbers)
         with st.expander("See the numbers as tables"):
             show_tables(numbers)
